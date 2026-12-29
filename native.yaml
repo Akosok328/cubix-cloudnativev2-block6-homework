@@ -17,6 +17,13 @@ ingress:
 env:
 - name: SERVER_TOMCAT_THREADS_MAX
   value: 50
+- name: SPRING_CONFIG_IMPORT
+  value: /opt/app/config/application.properties
+
+secret:
+  - envName: TARGET_API_KEY
+    secretName: cnsecret
+    secretKey: apikey
 
 resources:
   limits:

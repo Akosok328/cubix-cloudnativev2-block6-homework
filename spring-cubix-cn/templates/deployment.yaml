@@ -25,12 +25,37 @@ spec:
       serviceAccountName: {{ include "spring-cubix-cn.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      volumes:
+      - name: config
+        configMap:
+          name: {{ include "spring-cubix-cn.fullname" . }}
       containers:
         - name: {{ .Release.Name }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ required "Image must be set in Values" .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          volumeMounts:
+          - name: config
+            mountPath: /opt/app/config
+          startupProbe:
+            periodSeconds: 1
+            failureThreshold: 30
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+          livenessProbe:
+            periodSeconds: 10
+            failureThreshold: 2
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+          readinessProbe:
+            periodSeconds: 5
+            failureThreshold: 1
+            httpGet:
+              path: /actuator/health/readiness
+              port: management          
           env:
           - name: JAVA_OPTS
             value: {{ .Values.javaOpts | quote }}
@@ -38,6 +63,13 @@ spec:
           - name: {{ .name }}
             value: {{ .value | quote }}
           {{- end }}
+          {{- range .Values.secret }}
+          - name: {{ .envName }}
+            valueFrom:
+              secretKeyRef:
+                name: {{ .secretName }}
+                key: {{ .secretKey }}
+          {{- end }}          
           - name: APP_LOGGING_MODE
             value: "{{ required "Logging mode must be set in Values (loggingMode), one of: stdout, stdout-json, file, file-json" .Values.loggingMode }}"
           - name: SERVER_PORT
